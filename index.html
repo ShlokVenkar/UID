@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Website Audit Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0A0A0F;
+      --surface: rgba(17, 17, 24, 0.78);
+      --surface-solid: #111118;
+      --border: #1E1E2E;
+      --text: #E9ECF7;
+      --muted: #96A0BD;
+      --accent: #4F8EF7;
+      --teal: #00D4AA;
+      --danger: #FF5D7A;
+      --amber: #F9B24E;
+      --success: #36D27E;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); scroll-behavior: smooth; }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(circle at 20% 20%, rgba(79,142,247,.18), transparent 30%), radial-gradient(circle at 80% 10%, rgba(0,212,170,.12), transparent 30%), linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: auto, auto, 42px 42px, 42px 42px;
+      pointer-events: none;
+      z-index: -1;
+    }
+    .container { width: min(1150px, 92vw); margin: 0 auto; }
+    .screen { min-height: 100vh; display: none; animation: fade .5s ease; }
+    .screen.active { display: block; }
+    @keyframes fade { from { opacity: 0; transform: translateY(8px);} to { opacity: 1; transform: none; } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 40px rgba(0,0,0,.35);
+    }
+    .landing-wrap { display: grid; place-items: center; min-height: 100vh; padding: 32px 0 60px; }
+    .hero { text-align: center; max-width: 900px; }
+    .hero h1 { font-size: clamp(2rem, 6vw, 4rem); margin: 0; font-weight: 800; }
+    .hero p { color: var(--muted); font-size: clamp(1rem, 2vw, 1.25rem); margin: 14px 0 28px; }
+    .input-panel { padding: 24px; }
+    .field { margin-bottom: 14px; text-align: left; }
+    .label { font-size: .9rem; color: var(--muted); margin-bottom: 6px; display: block; }
+    input[type="url"], input[type="password"], input[type="text"] {
+      width: 100%;
+      padding: 14px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.03);
+      color: var(--text);
+      outline: none;
+      min-height: 48px;
+    }
+    input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,142,247,.2); }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 12px;
+      min-height: 46px;
+      padding: 0 16px;
+      background: linear-gradient(120deg, var(--accent), #6aa4ff);
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      transition: .25s ease;
+    }
+    .btn:hover { transform: translateY(-1px); filter: brightness(1.1); }
+    .btn.secondary { background: rgba(255,255,255,0.06); border-color: var(--border); }
+    .btn.ghost { background: transparent; border-color: var(--border); }
+    .btn:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+    .small-link { color: var(--accent); font-size: .85rem; text-decoration: none; }
+    .error { color: var(--danger); font-size: .85rem; margin-top: 6px; min-height: 18px; }
+    .features { display: grid; gap: 12px; grid-template-columns: repeat(3,1fr); margin-top: 18px; }
+    .feature { padding: 14px; text-align: left; }
+    .recent { margin-top: 18px; text-align: left; }
+    .recent-item { padding: 10px; border-radius: 10px; border:1px solid var(--border); margin-top: 8px; cursor: pointer; background: rgba(255,255,255,.02); }
+
+    .loading-wrap { min-height: 100vh; display: grid; place-items: center; padding: 30px 0; }
+    .loading-card { padding: 24px; width: min(700px, 94vw); }
+    .spinner { width: 70px; height: 70px; border-radius: 50%; border: 4px solid rgba(255,255,255,.15); border-top: 4px solid var(--accent); margin: 0 auto 18px; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg);} }
+    .steps { margin-top: 12px; }
+    .step { padding: 10px; border-radius: 10px; margin: 6px 0; background: rgba(255,255,255,.02); border:1px solid var(--border); display:flex; justify-content:space-between; }
+    .step.done { border-color: rgba(54,210,126,.45); color: #c8f4db; }
+
+    .sticky-nav { position: sticky; top: 0; z-index: 22; background: rgba(10,10,15,.9); border-bottom: 1px solid var(--border); backdrop-filter: blur(10px); }
+    .nav-scroll { overflow-x: auto; white-space: nowrap; }
+    .nav-scroll a { color: var(--muted); text-decoration: none; display: inline-block; padding: 12px 10px; font-size: .85rem; }
+    .nav-scroll a:hover { color: var(--text); }
+
+    section { padding: 18px; margin: 14px 0; }
+    .report-head { display:flex; justify-content:space-between; gap:16px; flex-wrap: wrap; }
+    .report-grid { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; }
+    .metrics-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; }
+    .week-grid { display:grid; grid-template-columns: repeat(4, 1fr); gap:12px; }
+    .tickets { display:grid; grid-template-columns: repeat(2, 1fr); gap:12px; margin-top:10px; }
+    .ring { width: 120px; height: 120px; position: relative; }
+    .ring svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+    .ring circle.bg { stroke: rgba(255,255,255,.12); }
+    .ring circle.fg { transition: stroke-dashoffset 1.5s ease, stroke 1.2s ease; }
+    .ring .center { position:absolute; inset:0; display:grid; place-items:center; font-size:1.3rem; font-weight:700; }
+    .score-main { display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
+    .score-card { padding: 14px; animation: pulse .8s ease; }
+    @keyframes pulse { from { transform: scale(.96); opacity:.7;} to { transform: none; opacity:1;} }
+    .badge { font-size:.75rem; padding:4px 8px; border-radius:999px; border:1px solid var(--border); background: rgba(255,255,255,.04); }
+    .metric { padding:14px; }
+    .status-pass { color: var(--success); }
+    .status-fail { color: var(--danger); }
+    .accordion .item { border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:10px; }
+    .acc-head { width:100%; text-align:left; background: rgba(255,255,255,.03); color:var(--text); border:none; padding:12px; font-weight:600; cursor:pointer; min-height:44px; }
+    .acc-body { max-height:0; overflow:hidden; transition:max-height .3s ease; }
+    .issue { border-top:1px solid var(--border); padding:10px 12px; }
+    .dot { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:8px; }
+    .fix { margin-top:8px; padding:8px; border-radius:8px; background: rgba(0,212,170,.08); border:1px solid rgba(0,212,170,.25); }
+    .copy-panel { display:grid; grid-template-columns: 1fr auto 1fr; gap:10px; align-items:center; }
+    .bad-box, .good-box { padding:12px; border-radius:10px; border:1px solid; }
+    .bad-box { background: rgba(255,93,122,.1); border-color: rgba(255,93,122,.35); }
+    .good-box { background: rgba(54,210,126,.1); border-color: rgba(54,210,126,.35); }
+    .meta-line { margin-bottom:10px; }
+    code { display:block; padding:10px; border-radius:8px; background: rgba(255,255,255,.03); border:1px solid var(--border); white-space: pre-wrap; }
+    .check { display:flex; justify-content:space-between; padding:10px; border-bottom:1px solid var(--border); }
+    .roadmap-card, .ticket-card { padding: 12px; }
+    .toast { position: fixed; right: 14px; bottom: 14px; background: #111; border:1px solid var(--border); border-radius:10px; padding:10px 12px; opacity:0; transform: translateY(8px); pointer-events:none; transition:.2s; }
+    .toast.show { opacity:1; transform: none; }
+    .footer-actions { display:flex; gap:10px; flex-wrap:wrap; }
+
+    @media (max-width: 900px){
+      .features,.report-grid,.metrics-grid,.week-grid,.tickets,.copy-panel { grid-template-columns: 1fr; }
+      .copy-panel { gap: 2px; }
+    }
+    @media print {
+      body { background: white !important; color: #111 !important; }
+      .sticky-nav, .no-print { display: none !important; }
+      .card { background: white !important; border-color: #ddd !important; box-shadow:none; backdrop-filter:none; }
+      section { break-inside: avoid; page-break-inside: avoid; }
+      .page-break { page-break-before: always; }
+    }
+  </style>
+</head>
+<body>
+  <div id="landingScreen" class="screen active">
+    <div class="container landing-wrap">
+      <div class="hero">
+        <h1>Audit any website with AI</h1>
+        <p>Get a comprehensive report on UI/UX, SEO, performance, and lead generation in seconds</p>
+        <div class="card input-panel">
+          <div class="field">
+            <label class="label">Website URL</label>
+            <input id="urlInput" type="url" placeholder="https://example.com" />
+            <div id="urlError" class="error"></div>
+          </div>
+          <div class="field">
+            <label class="label">Claude API Key</label>
+            <div class="row">
+              <input id="apiKeyInput" type="password" placeholder="sk-ant-..." />
+              <button id="toggleKey" class="btn secondary" type="button">👁️</button>
+            </div>
+            <a class="small-link" href="https://console.anthropic.com" target="_blank" rel="noopener">Get your free API key at console.anthropic.com</a>
+            <div id="keyError" class="error"></div>
+          </div>
+          <div class="row" style="justify-content:center; flex-wrap:wrap;">
+            <button id="analyzeBtn" class="btn" type="button">Analyze Website</button>
+            <button id="demoBtn" class="btn secondary" type="button">Demo Mode</button>
+          </div>
+          <div id="recentAudits" class="recent"></div>
+        </div>
+        <div class="features">
+          <div class="card feature"><strong>AI Analysis</strong><p class="label">Claude-powered deep evaluation across UX, SEO, conversion and trust.</p></div>
+          <div class="card feature"><strong>8 Audit Dimensions</strong><p class="label">Comprehensive diagnostics including 5-second perception and bounce factors.</p></div>
+          <div class="card feature"><strong>Actionable Fixes</strong><p class="label">Clear recommendations, roadmap and developer-ready tasks.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="loadingScreen" class="screen">
+    <div class="loading-wrap">
+      <div class="card loading-card">
+        <div class="spinner"></div>
+        <h2 style="text-align:center;margin:0;">Analyzing your website...</h2>
+        <p id="timerText" class="label" style="text-align:center;">Estimated time: 00:00</p>
+        <div id="steps" class="steps"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="reportScreen" class="screen">
+    <div class="sticky-nav no-print"><div class="container nav-scroll" id="miniNav"></div></div>
+    <div class="container" id="reportRoot"></div>
+  </div>
+
+  <div id="toast" class="toast">Copied!</div>
+
+  <script>
+    const state = {
+      auditData: null,
+      auditUrl: '',
+      translated: false,
+      loadingTimers: []
+    };
+
+    const stepsText = [
+      'Fetching website structure...',
+      'Analyzing UI/UX design patterns...',
+      'Evaluating SEO and metadata...',
+      'Checking mobile responsiveness...',
+      'Assessing lead generation capability...',
+      'Running 5-second visitor simulation...',
+      'Calculating bounce risk...',
+      'Generating your audit report...'
+    ];
+
+    function showScreen(id){
+      ['landingScreen','loadingScreen','reportScreen'].forEach(s=>document.getElementById(s).classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function safeParseJSON(raw){
+      if(!raw) throw new Error('Empty response');
+      const cleaned = raw.replace(/```json|```/gi,'').trim();
+      const first = cleaned.indexOf('{');
+      const last = cleaned.lastIndexOf('}');
+      if(first === -1 || last === -1 || last <= first) throw new Error('Invalid JSON envelope');
+      const slice = cleaned.slice(first, last + 1);
+      return JSON.parse(slice);
+    }
+
+    function validateURL(value){
+      try {
+        const u = new URL(value);
+        return /^https?:$/.test(u.protocol);
+      } catch { return false; }
+    }
+
+    function statusByScore(score){
+      if(score < 50) return ['Poor', 'var(--danger)'];
+      if(score < 75) return ['Fair', 'var(--amber)'];
+      if(score < 90) return ['Good', 'var(--teal)'];
+      return ['Excellent', 'var(--success)'];
+    }
+
+    function ringColor(score){
+      if(score < 50) return '#FF5D7A';
+      if(score < 75) return '#F9B24E';
+      return '#36D27E';
+    }
+
+    function ringSVG(score, size = 120){
+      const r = (size / 2) - 10;
+      const c = 2 * Math.PI * r;
+      const id = 'ring-' + Math.random().toString(36).slice(2, 8);
+      return `<div class="ring" style="width:${size}px;height:${size}px" data-score="${score}" data-circ="${c}" data-target="${id}">
+        <svg viewBox="0 0 ${size} ${size}">
+          <circle class="bg" cx="${size/2}" cy="${size/2}" r="${r}" stroke-width="10" fill="none"></circle>
+          <circle id="${id}" class="fg" cx="${size/2}" cy="${size/2}" r="${r}" stroke="${ringColor(score)}" stroke-linecap="round" stroke-width="10" fill="none" stroke-dasharray="${c}" stroke-dashoffset="${c}"></circle>
+        </svg>
+        <div class="center">${Math.round(score)}</div>
+      </div>`;
+    }
+
+    function animateRings(){
+      document.querySelectorAll('.ring').forEach(r=>{
+        const score = +r.dataset.score;
+        const c = +r.dataset.circ;
+        const target = document.getElementById(r.dataset.target);
+        requestAnimationFrame(()=>{ target.style.strokeDashoffset = String(c - (score/100)*c); });
+      });
+    }
+
+    function toast(msg='Copied!'){
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(()=>t.classList.remove('show'), 1200);
+    }
+
+    async function copyText(text){
+      await navigator.clipboard.writeText(text);
+      toast('Copied!');
+    }
+
+    function renderRecent(){
+      const wrap = document.getElementById('recentAudits');
+      const rec = JSON.parse(localStorage.getItem('recentAudits') || '[]');
+      if(!rec.length){ wrap.innerHTML = ''; return; }
+      wrap.innerHTML = `<h4 style="margin-bottom:8px;">Recent Audits</h4>` + rec.map((r,i)=>`<div class="recent-item" data-i="${i}"><strong>${r.url}</strong><div class="label">Score ${r.score}/100 • ${new Date(r.timestamp).toLocaleString()}</div></div>`).join('');
+      wrap.querySelectorAll('.recent-item').forEach(el=>{
+        el.onclick = ()=>{
+          state.auditData = rec[+el.dataset.i].data;
+          state.auditUrl = rec[+el.dataset.i].url;
+          renderReport();
+          showScreen('reportScreen');
+        };
+      });
+    }
+
+    function saveRecent(url, data){
+      const rec = JSON.parse(localStorage.getItem('recentAudits') || '[]');
+      rec.unshift({url, score:data.overallScore, timestamp: Date.now(), data});
+      localStorage.setItem('recentAudits', JSON.stringify(rec.slice(0,3)));
+    }
+
+    function startLoading(){
+      showScreen('loadingScreen');
+      const steps = document.getElementById('steps');
+      steps.innerHTML = stepsText.map(s=>`<div class="step">${s}<span>⏳</span></div>`).join('');
+      let idx = 0, sec = 0;
+      state.loadingTimers.forEach(t=>clearInterval(t));
+      const timer = setInterval(()=>{
+        sec++;
+        document.getElementById('timerText').textContent = `Estimated time: 00:${String(sec).padStart(2,'0')}`;
+      },1000);
+      const progress = setInterval(()=>{
+        const rows = [...steps.querySelectorAll('.step')];
+        if(idx < rows.length){ rows[idx].classList.add('done'); rows[idx].lastElementChild.textContent = '✅'; idx++; }
+        else clearInterval(progress);
+      },850);
+      state.loadingTimers = [timer, progress];
+    }
+
+    function stopLoading(){ state.loadingTimers.forEach(t=>clearInterval(t)); state.loadingTimers = []; }
+
+    async function callClaudeAudit(url, key){
+      const system = 'You are an expert web performance auditor, UX specialist, and digital marketing consultant with 15 years of experience. Analyze websites thoroughly and return structured JSON audit reports. Always return ONLY valid JSON with no markdown formatting, no backticks, no explanations outside the JSON.';
+      const schemaPrompt = `Analyze the website at URL: ${url}\n\nReturn a comprehensive audit report as JSON with this exact structure:\n{...}`;
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method:'POST',
+        headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},
+        body: JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens: 4096, system, messages:[{role:'user', content:schemaPrompt}] })
+      });
+      const json = await res.json();
+      if(!res.ok) throw new Error(json?.error?.message || 'API error');
+      const text = json?.content?.map(c=>c.text||'').join('\n') || '';
+      return safeParseJSON(text);
+    }
+
+    async function translateHindi(data, key){
+      const payload = {
+        executiveSummary: data.executiveSummary,
+        fiveSecondTest: data.fiveSecondTest,
+        sections: data.sections,
+        roadmap: data.roadmap,
+        copywritingFixer: data.copywritingFixer
+      };
+      const prompt = 'Translate the following website audit report content to Hindi. Return JSON with same keys but Hindi values for: executiveSummary, all issue titles and descriptions and fixes, roadmap tasks, copywritingFixer fields, fiveSecondTest answers. Keep scores as numbers. Keep technical terms like SEO, CTA, HTML in English.\n\n' + JSON.stringify(payload);
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method:'POST',
+        headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},
+        body: JSON.stringify({ model:'claude-sonnet-4-20250514', max_tokens: 2200, messages:[{role:'user', content:prompt}] })
+      });
+      const json = await res.json();
+      if(!res.ok) throw new Error(json?.error?.message || 'Translation failed');
+      return safeParseJSON(json?.content?.map(c=>c.text||'').join('\n'));
+    }
+
+    function severityLabel(v){
+      if(v === 'critical') return ['Critical Issues','var(--danger)'];
+      if(v === 'warning') return ['Needs Attention','var(--amber)'];
+      return ['Passing','var(--success)'];
+    }
+
+    function renderReport(){
+      const d = state.auditData;
+      const timestamp = new Date().toLocaleString();
+      const sections = [
+        ['header','Report Header'],['overall','Overall'],['scores','Scores'],['special','Special Metrics'],['fivesecond','5-second Test'],['tone','Tone'],['issues','Detailed Issues'],['copyfix','Copywriting Fixer'],['meta','Meta Tags'],['eeat','EEAT'],['roadmap','30-Day Roadmap'],['tickets','Developer Tickets'],['bench','Benchmark'],['bounce','Bounce Breakdown'],['foot','Footer']
+      ];
+      document.getElementById('miniNav').innerHTML = sections.map(s=>`<a href="#${s[0]}">${s[1]}</a>`).join('');
+
+      const scoreCards = [
+        ['UI/UX Design', d.scores.uiux], ['SEO Structure', d.scores.seo], ['Mobile Usability', d.scores.mobile],
+        ['Performance', d.scores.performance], ['Lead Generation', d.scores.leadgen], ['Accessibility', d.scores.accessibility]
+      ];
+
+      const metaCode = `<title>${d.metaTags.title}</title>\n<meta name="description" content="${d.metaTags.description}">\n<meta property="og:title" content="${d.metaTags.ogTitle}">\n<meta property="og:description" content="${d.metaTags.ogDescription}">\n<meta property="og:image" content="https://example.com/og-image.jpg">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:title" content="${d.metaTags.twitterTitle}">\n<meta name="twitter:description" content="${d.metaTags.twitterDescription}">`;
+
+      document.getElementById('reportRoot').innerHTML = `
+      <section id="header" class="card report-head">
+        <div>
+          <div class="label">Website Audited</div>
+          <h2 style="margin:4px 0;display:flex;align-items:center;gap:10px;"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(state.auditUrl)}&sz=64" width="24" height="24" alt="favicon"> ${state.auditUrl}</h2>
+          <div class="label">${d.siteName || 'Website'} • ${timestamp}</div>
+        </div>
+        <div class="row no-print" style="align-items:flex-start;">
+          <button class="btn ghost" id="newAudit">New Audit</button>
+          <button class="btn secondary" id="pdf">Export PDF</button>
+          <button class="btn secondary" id="json">Export JSON</button>
+        </div>
+      </section>
+
+      <section id="overall" class="card">
+        <h3>Overall Health Score</h3>
+        <div class="score-main">
+          ${ringSVG(d.overallScore, 170)}
+          <div>
+            <div class="badge">Grade ${d.overallGrade}</div>
+            <p>${d.executiveSummary}</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="scores" class="card"><h3>Dimension Scores</h3><div class="report-grid">
+        ${scoreCards.map(([name,obj])=>{
+          const st = statusByScore(obj.score);
+          return `<div class="card score-card"><div style="display:flex;justify-content:space-between;align-items:center;"><strong>${name}</strong><span class="badge" style="color:${st[1]}">${obj.status || st[0]}</span></div>${ringSVG(obj.score, 100)}</div>`;
+        }).join('')}
+      </div></section>
+
+      <section id="special" class="card"><h3>Special Metrics</h3><div class="metrics-grid">
+        <div class="card metric"><div class="label">Bounce Risk</div><h2>${d.specialMetrics.bounceRisk}%</h2></div>
+        <div class="card metric"><div class="label">Emotional Tone</div><h2>${d.specialMetrics.emotionalTone}</h2></div>
+        <div class="card metric"><div class="label">Digital Decay Index</div><h2>${d.specialMetrics.digitalDecayIndex}/100</h2></div>
+        <div class="card metric"><div class="label">5-Second Test</div><h2>${d.specialMetrics.fiveSecondScore}/10</h2></div>
+      </div></section>
+
+      <section id="fivesecond" class="card">
+        <h3>5-Second Visitor Simulation</h3>
+        ${[['What is this business?',d.fiveSecondTest.whatIsBusiness],['What should I do next?',d.fiveSecondTest.whatShouldIDo],['Do I trust this site?',d.fiveSecondTest.doITrustSite],['Can I contact them easily?',d.fiveSecondTest.canIContact]].map(([q,a])=>`<div class="check"><div><strong>${q}</strong><div class="label">${a.answer}</div></div><div class="${a.pass?'status-pass':'status-fail'}">${a.pass?'PASS':'FAIL'}</div></div>`).join('')}
+        <p><strong>Verdict:</strong> ${d.fiveSecondTest.verdict}</p>
+      </section>
+
+      <section id="tone" class="card">
+        <h3>Emotional Tone Analyzer</h3>
+        <p><strong>Detected:</strong> ${d.specialMetrics.emotionalTone}</p>
+        <p>${d.specialMetrics.emotionalToneExplanation}</p>
+        <p><strong>Mismatch Analysis:</strong> ${d.specialMetrics.emotionalToneMismatch}</p>
+        <p><strong>Ideal Tone:</strong> ${d.specialMetrics.emotionalToneIdeal}</p>
+      </section>
+
+      <section id="issues" class="card">
+        <h3>Detailed Issue Sections</h3>
+        <div class="accordion">${d.sections.map(s=>{
+          const sev = severityLabel(s.severity);
+          return `<div class="item"><button class="acc-head">${s.title} <span class="badge" style="color:${sev[1]};float:right">${sev[0]}</span></button><div class="acc-body">${s.issues.map(i=>`<div class="issue"><div><span class="dot" style="background:${i.severity==='critical'?'#FF5D7A':i.severity==='warning'?'#F9B24E':'#36D27E'}"></span><strong>${i.title}</strong></div><div class="label">${i.description}</div><div class="fix"><strong>Fix:</strong> ${i.fix}</div></div>`).join('')}</div></div>`;
+        }).join('')}</div>
+      </section>
+
+      <section id="copyfix" class="card">
+        <h3>AI Copywriting Fixer</h3>
+        <div class="copy-panel">
+          <div class="bad-box"><div class="label">Original (${d.copywritingFixer.originalType})</div>${d.copywritingFixer.originalText}</div>
+          <div style="text-align:center;font-size:1.2rem;">➡️</div>
+          <div class="good-box"><div class="label">Improved</div>${d.copywritingFixer.improvedText}</div>
+        </div>
+        <p class="label">${d.copywritingFixer.improvementReason}</p>
+      </section>
+
+      <section id="meta" class="card">
+        <h3>Auto-Generated Meta Tag Pack</h3>
+        <div class="meta-line"><code>${metaCode}</code><button class="btn secondary no-print" id="copyMeta">Copy Meta Pack</button></div>
+      </section>
+
+      <section id="eeat" class="card">
+        <h3>Google EEAT Compliance</h3>
+        ${Object.entries({aboutPage:'About page present',namedAuthors:'Named authors/team visible',credentials:'Credentials shown',testimonials:'Customer reviews/testimonials',physicalAddress:'Physical address visible',privacyPolicy:'Privacy policy present',contactInfo:'Contact information prominent',externalAuthority:'External authority signals'}).map(([k,label])=>`<div class="check"><span>${label}</span><span class="${d.eeat[k]?'status-pass':'status-fail'}">${d.eeat[k]?'Pass':'Fail'}</span></div>`).join('')}
+      </section>
+
+      <section id="roadmap" class="card page-break"><h3>30-Day Fix Roadmap</h3><div class="week-grid">
+        ${['week1','week2','week3','week4'].map((w,ix)=>`<div class="card roadmap-card"><strong>Week ${ix+1}</strong>${(d.roadmap[w]||[]).map(t=>`<div style="margin-top:8px;">• ${t.task}<div class="label"><span class="badge">${t.effort}</span> <span class="badge">${t.impact}</span></div></div>`).join('')}</div>`).join('')}
+      </div></section>
+
+      <section id="tickets" class="card">
+        <h3>Developer Ticket Generator</h3>
+        <button class="btn secondary no-print" id="genTickets">Generate Developer Tasks</button>
+        <div id="ticketArea"></div>
+      </section>
+
+      <section id="bench" class="card">
+        <h3>Industry Benchmark Comparison</h3>
+        <p class="label">Detected industry: ${d.industryBenchmark.industry || d.siteType}</p>
+        <canvas id="benchChart" height="120"></canvas>
+      </section>
+
+      <section id="bounce" class="card">
+        <h3>Bounce Risk Breakdown</h3>
+        ${d.bounceRiskBreakdown.slice(0,3).map(b=>`<div class="check"><span>${b.factor}</span><span>${b.contribution}%</span></div>`).join('')}
+      </section>
+
+      <section id="foot" class="card">
+        <h3>Audit powered by AI</h3>
+        <div class="footer-actions no-print">
+          <button class="btn secondary" id="shareBtn">Share Report</button>
+          <button class="btn secondary" id="hindiBtn">हिंदी में देखें</button>
+        </div>
+        <p class="label">Disclaimer: AI-generated audit. Validate recommendations before implementation.</p>
+      </section>
+      `;
+
+      animateRings();
+      document.querySelectorAll('.acc-head').forEach(h=>{
+        h.onclick = ()=>{
+          const body = h.nextElementSibling;
+          const open = body.style.maxHeight;
+          document.querySelectorAll('.acc-body').forEach(b=>b.style.maxHeight = null);
+          body.style.maxHeight = open ? null : body.scrollHeight + 'px';
+        };
+      });
+
+      document.getElementById('newAudit').onclick = ()=>showScreen('landingScreen');
+      document.getElementById('pdf').onclick = ()=>window.print();
+      document.getElementById('json').onclick = ()=>{
+        const blob = new Blob([JSON.stringify(d,null,2)], {type:'application/json'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'audit-report.json';
+        a.click();
+      };
+      document.getElementById('copyMeta').onclick = ()=>copyText(metaCode);
+      document.getElementById('shareBtn').onclick = ()=>copyText(`${state.auditUrl}\nScore: ${d.overallScore}/100\nSummary: ${d.executiveSummary}`);
+      document.getElementById('genTickets').onclick = ()=>{
+        document.getElementById('ticketArea').innerHTML = `<div class="tickets">${d.developerTickets.map(t=>`<div class="card ticket-card"><strong>${t.title}</strong><p class="label">${t.description}</p><div><strong>Acceptance:</strong> ${t.acceptanceCriteria}</div><div class="label"><span class="badge">${t.priority}</span> <span class="badge">${t.effort}</span></div><button class="btn ghost" data-ticket="${encodeURIComponent(JSON.stringify(t))}">Copy ticket</button></div>`).join('')}</div>`;
+        document.querySelectorAll('[data-ticket]').forEach(b=>b.onclick=()=>copyText(decodeURIComponent(b.dataset.ticket)));
+      };
+
+      document.getElementById('hindiBtn').onclick = async ()=>{
+        const key = atob(localStorage.getItem('anthropicApiKey') || '');
+        if(!key){ toast('API key required for translation'); return; }
+        try {
+          const trans = await translateHindi(state.auditData, key);
+          state.auditData.executiveSummary = trans.executiveSummary || state.auditData.executiveSummary;
+          state.auditData.fiveSecondTest = trans.fiveSecondTest || state.auditData.fiveSecondTest;
+          state.auditData.sections = trans.sections || state.auditData.sections;
+          state.auditData.roadmap = trans.roadmap || state.auditData.roadmap;
+          state.auditData.copywritingFixer = trans.copywritingFixer || state.auditData.copywritingFixer;
+          renderReport();
+          toast('Hindi translation applied');
+        } catch (e) { alert('Translation failed: ' + e.message); }
+      };
+
+      const labels = ['UI/UX','SEO','Mobile','Performance','Lead Gen','Accessibility'];
+      const site = [d.scores.uiux.score,d.scores.seo.score,d.scores.mobile.score,d.scores.performance.score,d.scores.leadgen.score,d.scores.accessibility.score];
+      const bench = [d.industryBenchmark.benchmarks.uiux,d.industryBenchmark.benchmarks.seo,d.industryBenchmark.benchmarks.mobile,d.industryBenchmark.benchmarks.performance,d.industryBenchmark.benchmarks.leadgen,d.industryBenchmark.benchmarks.accessibility];
+      new Chart(document.getElementById('benchChart'), {
+        type: 'bar',
+        data: { labels, datasets: [{label:'Your Site', data:site, backgroundColor:'#4F8EF7'}, {label:'Industry Avg', data:bench, backgroundColor:'#00D4AA'}] },
+        options: { responsive:true, plugins:{ legend:{labels:{color:'#cfd5ea'}} }, scales:{ y:{ beginAtZero:true, max:100, ticks:{color:'#9aa4bf'}, grid:{color:'rgba(255,255,255,.07)'} }, x:{ ticks:{color:'#9aa4bf'}, grid:{display:false} } } }
+      });
+    }
+
+    function buildDemoAudit(url){
+      return {
+        siteName:'Demo Business',siteType:'Local Services',targetAudience:'SMB owners in India',overallScore:72,overallGrade:'B',
+        executiveSummary:'Your website has strong intent but misses clarity and conversion structure in key areas. With focused UX and SEO fixes, lead generation can improve significantly within 30 days.',
+        scores:{uiux:{score:68,status:'Fair',label:'UI/UX Design'},seo:{score:62,status:'Fair',label:'SEO Structure'},mobile:{score:78,status:'Good',label:'Mobile Usability'},performance:{score:70,status:'Good',label:'Performance'},leadgen:{score:65,status:'Fair',label:'Lead Generation'},accessibility:{score:79,status:'Good',label:'Accessibility'}},
+        specialMetrics:{bounceRisk:41,emotionalTone:'Corporate',emotionalToneExplanation:'The tone is formal and competent but slightly distant for small business audiences.',emotionalToneMismatch:'It may reduce relatability for local SMB decision makers.',emotionalToneIdeal:'Trustworthy and friendly',digitalDecayIndex:47,fiveSecondScore:6.8},
+        fiveSecondTest:{whatIsBusiness:{answer:'Service business but exact offer needs clearer headline.',pass:true},whatShouldIDo:{answer:'Primary CTA is visible but weakly worded.',pass:false},doITrustSite:{answer:'Moderate trust; lacks proof and testimonials near top.',pass:false},canIContact:{answer:'Contact option exists but not prominent on mobile.',pass:false},verdict:'Many users may leave before taking action.',overallPass:false},
+        sections:[
+          {id:'uiux',title:'UI/UX Design',severity:'warning',issues:[{title:'Weak hero clarity',description:'Headline doesn\'t clearly state value proposition in first fold.',fix:'Rewrite headline to outcome-driven message with audience and benefit.',severity:'warning'},{title:'Visual hierarchy inconsistency',description:'Important CTA blends into surrounding elements.',fix:'Use stronger contrast and spacing to prioritize CTA.',severity:'warning'},{title:'Trust section too low',description:'Testimonials appear late, reducing confidence early.',fix:'Move 2 testimonials and logos above fold.',severity:'info'}]},
+          {id:'seo',title:'SEO Structure',severity:'critical',issues:[{title:'Meta title not optimized',description:'Current title misses core keyword and location intent.',fix:'Create keyword + brand + location optimized title under 60 chars.',severity:'critical'},{title:'Missing schema',description:'No structured data for LocalBusiness/Organization.',fix:'Add JSON-LD schema with address, phone, and business type.',severity:'warning'},{title:'Thin page copy',description:'Insufficient contextual headings for search relevance.',fix:'Add H2 sections around services, proof, and FAQs.',severity:'warning'}]},
+          {id:'mobile',title:'Mobile Responsiveness',severity:'warning',issues:[{title:'Tap targets too small',description:'Some interactive elements are below 44px touch size.',fix:'Increase touch target sizes and spacing.',severity:'warning'},{title:'Form friction',description:'Lead form uses too many fields on mobile.',fix:'Reduce to name, phone, requirement field.',severity:'warning'},{title:'Sticky CTA missing',description:'No persistent conversion action on long pages.',fix:'Add sticky bottom CTA on mobile.',severity:'info'}]},
+          {id:'performance',title:'Performance & Loading Speed',severity:'warning',issues:[{title:'Large hero image',description:'Uncompressed hero image delays LCP.',fix:'Use WebP + responsive srcset and lazy loading.',severity:'critical'},{title:'Render-blocking scripts',description:'Synchronous scripts delay first paint.',fix:'Add defer/async and split non-critical JS.',severity:'warning'},{title:'Unused CSS',description:'Stylesheet includes unused selectors.',fix:'Purge and inline critical CSS.',severity:'info'}]},
+          {id:'leadgen',title:'Lead Generation & CTA',severity:'critical',issues:[{title:'CTA lacks urgency',description:'Primary button text is generic and low intent.',fix:'Change CTA to value + urgency: “Get Free Quote in 30 Minutes”.',severity:'critical'},{title:'No lead magnet',description:'No downloadable asset/checklist to capture leads.',fix:'Offer industry-specific checklist PDF.',severity:'warning'},{title:'No social proof near CTA',description:'CTA lacks nearby trust badges.',fix:'Place rating/testimonials immediately below CTA.',severity:'warning'}]},
+          {id:'accessibility',title:'Accessibility',severity:'pass',issues:[{title:'Alt text mostly present',description:'Most images contain meaningful alt text.',fix:'Review decorative images with empty alt.',severity:'info'},{title:'Color contrast in secondary text',description:'Some muted text may be difficult for low vision users.',fix:'Increase contrast to WCAG AA levels.',severity:'warning'},{title:'Keyboard focus visibility',description:'Focus styles are limited for links.',fix:'Add clear focus ring for keyboard navigation.',severity:'info'}]}
+        ],
+        copywritingFixer:{originalText:'Submit',originalType:'CTA',improvedText:'Get My Free Growth Plan',improvementReason:'The improved CTA is benefit-led, personalized, and lowers friction by clarifying value.'},
+        metaTags:{title:'Website Audit Services for SMBs in India | Demo Business',description:'AI-powered website audits to improve SEO, UX, speed, and lead conversion for Indian small businesses.',ogTitle:'Improve Your Website Performance with AI Audit',ogDescription:'Get actionable fixes and a 30-day roadmap to boost leads and trust.',twitterTitle:'AI Website Audit for SMB Growth',twitterDescription:'Comprehensive UX, SEO and conversion report in minutes.'},
+        eeat:{aboutPage:true,namedAuthors:false,credentials:false,testimonials:true,physicalAddress:true,privacyPolicy:true,contactInfo:true,externalAuthority:false},
+        roadmap:{
+          week1:[{task:'Rewrite hero headline and CTA',effort:'Easy',impact:'High'},{task:'Fix metadata and page titles',effort:'Easy',impact:'High'},{task:'Add testimonial strip above fold',effort:'Easy',impact:'Medium'}],
+          week2:[{task:'Improve mobile form UX',effort:'Medium',impact:'High'},{task:'Increase CTA contrast and placement',effort:'Easy',impact:'High'}],
+          week3:[{task:'Create service FAQ section',effort:'Medium',impact:'Medium'},{task:'Add internal links and keyword headers',effort:'Medium',impact:'High'}],
+          week4:[{task:'Compress images and defer scripts',effort:'Medium',impact:'High'},{task:'Add LocalBusiness schema + EEAT blocks',effort:'Hard',impact:'High'}]
+        },
+        developerTickets:[
+          {title:'Optimize hero for LCP',description:'Convert hero image to responsive WebP and lazy-load below fold assets.',acceptanceCriteria:'LCP below 2.5s on mobile test.',priority:'P1',effort:'M'},
+          {title:'Implement sticky mobile CTA',description:'Add persistent bottom CTA on mobile pages.',acceptanceCriteria:'CTA visible after 1st viewport and links to lead form.',priority:'P1',effort:'S'},
+          {title:'Add FAQ schema',description:'Inject FAQPage schema for top 5 user questions.',acceptanceCriteria:'Valid rich result test without errors.',priority:'P2',effort:'S'}
+        ],
+        industryBenchmark:{industry:'Local Services',benchmarks:{uiux:74,seo:69,mobile:75,performance:73,leadgen:71,accessibility:76}},
+        bounceRiskBreakdown:[{factor:'Unclear above-the-fold value proposition',contribution:18},{factor:'Weak CTA copy',contribution:13},{factor:'Slow hero load on mobile',contribution:10}]
+      };
+    }
+
+    document.getElementById('toggleKey').onclick = ()=>{
+      const inp = document.getElementById('apiKeyInput');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    };
+
+    document.getElementById('analyzeBtn').onclick = async ()=>{
+      const url = document.getElementById('urlInput').value.trim();
+      const key = document.getElementById('apiKeyInput').value.trim();
+      document.getElementById('urlError').textContent = '';
+      document.getElementById('keyError').textContent = '';
+      if(!validateURL(url)){ document.getElementById('urlError').textContent = 'Invalid URL. Try including https://'; return; }
+      if(!key){ document.getElementById('keyError').textContent = 'API key is required.'; return; }
+      localStorage.setItem('anthropicApiKey', btoa(key));
+      state.auditUrl = url;
+      startLoading();
+      try {
+        const result = await callClaudeAudit(url, key);
+        state.auditData = result;
+        saveRecent(url, result);
+        renderRecent();
+        renderReport();
+        showScreen('reportScreen');
+      } catch (e) {
+        showScreen('landingScreen');
+        alert((navigator.onLine ? 'Analysis failed: ' : 'Network error: offline. ') + e.message);
+      } finally { stopLoading(); }
+    };
+
+    document.getElementById('demoBtn').onclick = ()=>{
+      const url = document.getElementById('urlInput').value.trim() || 'https://demo.example';
+      state.auditUrl = url;
+      state.auditData = buildDemoAudit(url);
+      saveRecent(url, state.auditData);
+      renderRecent();
+      renderReport();
+      showScreen('reportScreen');
+    };
+
+    (function init(){
+      const key = localStorage.getItem('anthropicApiKey');
+      if(key){
+        try { document.getElementById('apiKeyInput').value = atob(key); } catch {}
+      }
+      renderRecent();
+    })();
+  </script>
+</body>
+</html>
